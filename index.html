@@ -1,1298 +1,1292 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Smart OMR Scanner - Koreksi Lembar Jawaban Otomatis</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            50: '#eef2ff',
-                            100: '#e0e7ff',
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
-                            900: '#1e1b4b',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        /* Kustomisasi scrollbar halus & mencegah highlight tap di mobile */
-        body {
-            -webkit-tap-highlight-color: transparent;
-            background-color: #f8fafc;
-        }
-        /* Animasi garis pemindai (laser scan) */
-        @keyframes scanLine {
-            0% { top: 6%; opacity: 0.2; }
-            15% { opacity: 1; }
-            85% { opacity: 1; }
-            100% { top: 92%; opacity: 0.2; }
-        }
-        .animate-scan {
-            animation: scanLine 2.4s ease-in-out infinite;
-        }
-        /* Transisi tab */
-        .tab-content {
-            display: none;
-            animation: fadeIn 0.2s ease-out;
-        }
-        .tab-content.active {
-            display: block;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(4px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        /* Sembunyikan elemen non-cetak saat print */
-        @media print {
-            body * { visibility: hidden; }
-            #ljkPrintArea, #ljkPrintArea * { visibility: visible; }
-            #ljkPrintArea {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-                box-shadow: none !important;
-                border: none !important;
-            }
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Smart OMR Scanner v2</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 80px;
+    }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 2px 8px rgba(15,23,42,0.12);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header span.badge {
+      font-size: 11px;
+      background: rgba(255,255,255,0.2);
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+    }
+
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card h3 {
+      margin: 14px 0 8px 0;
+      font-size: 14px;
+      color: var(--primary-dark);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+
+    .hint {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin: 4px 0 10px;
+      line-height: 1.45;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid #cbd5e1;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Kamera & Canvas */
+    .scanner-box {
+      position: relative;
+      width: 100%;
+      background: #0f172a;
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scanner-box video,
+    .scanner-box canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .guide-overlay {
+      position: absolute;
+      inset: 14px;
+      border: 2px dashed rgba(255,255,255,0.6);
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    .corner {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border: 4px solid #38bdf8;
+    }
+    .c-tl { top: -2px; left: -2px; border-right: none; border-bottom: none; }
+    .c-tr { top: -2px; right: -2px; border-left: none; border-bottom: none; }
+    .c-bl { bottom: -2px; left: -2px; border-right: none; border-top: none; }
+    .c-br { bottom: -2px; right: -2px; border-left: none; border-top: none; }
+
+    /* Grid Kunci Jawaban */
+    .key-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .key-row:last-child { border-bottom: none; }
+    .q-num { font-weight: 700; font-size: 13px; width: 42px; color: #334155; }
+
+    .opt-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .opt-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid #94a3b8;
+      background: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      color: #334155;
+      cursor: pointer;
+    }
+
+    .opt-btn.selected {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* Hasil & Skor */
+    .score-banner {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      text-align: center;
+      margin: 12px 0;
+    }
+
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 6px;
+    }
+
+    .stat-box .val { font-size: 20px; font-weight: 800; }
+    .stat-box .lbl { font-size: 11px; color: var(--muted); }
+    .val.green { color: var(--success); }
+    .val.red { color: var(--danger); }
+    .val.amber { color: var(--warning); }
+    .val.blue { color: var(--primary); }
+
+    .detail-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .detail-chip {
+      font-size: 12px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+
+    .chip-ok { background: #dcfce7; border-color: #86efac; color: #166534; }
+    .chip-bad { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+    .chip-part { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+
+    /* Tabel Riwayat */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: #f8fafc; font-weight: 700; color: #334155; }
+
+    /* LJK Preview */
+    .ljk-preview-wrap {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #cbd5e1;
+      padding: 8px;
+      text-align: center;
+    }
+
+    #ljkCanvas {
+      max-width: 100%;
+      height: auto;
+      background: #fff;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+
+    /* Bottom Navigation */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 40;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    nav.bottom-nav button {
+      background: none;
+      border: none;
+      padding: 10px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    nav.bottom-nav button.active {
+      color: var(--primary);
+    }
+
+    nav.bottom-nav .icon { font-size: 18px; }
+
+    /* Toast & Modal */
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 60;
+      display: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 80;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      padding: 18px;
+      max-width: 360px;
+      width: 100%;
+    }
+    .modal h3 { margin: 0 0 8px; }
+    .modal p { font-size: 13.5px; color: #334155; margin: 0 0 16px; }
+
+    @media print {
+      header, nav.bottom-nav, .no-print, #tab-scan, #tab-keys, #tab-history {
+        display: none !important;
+      }
+      body { background: #fff; padding: 0; margin: 0; }
+      .container { max-width: none; padding: 0; }
+      #tab-print { display: block !important; }
+      #tab-print .card { border: none; box-shadow: none; padding: 0; margin: 0; }
+      .ljk-preview-wrap { border: none; background: #fff; padding: 0; }
+      #ljkCanvas { width: 100% !important; box-shadow: none; }
+    }
+  </style>
+  <style id="dynamicPageStyle">
+    @page { size: 210mm 297mm; margin: 0; }
+  </style>
 </head>
-<body class="text-slate-800 antialiased min-h-screen flex flex-col pb-20 md:pb-6">
+<body>
 
-    <!-- Header Aplikasi -->
-    <header class="bg-brand-900 text-white sticky top-0 z-40 shadow-md">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center shadow-inner">
-                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M9 12l2 2 4-4"/>
-                    </svg>
-                </div>
-                <div>
-                    <h1 class="font-bold text-base leading-tight tracking-tight">Smart OMR Scanner</h1>
-                    <p class="text-[11px] text-indigo-200 leading-tight">Koreksi Lembar Jawaban Otomatis</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <span id="headerBadgeCount" class="text-[11px] font-semibold bg-white/15 border border-white/20 px-2.5 py-1 rounded-full">
-                    10 Soal
-                </span>
-            </div>
+<header>
+  <h1>
+    <span>Smart OMR Scanner</span>
+    <span class="badge">v2 • PG / PGK / Menjodohkan</span>
+  </h1>
+</header>
+
+<div id="toast"></div>
+
+<main class="container">
+
+  <!-- TAB 1: PINDAI -->
+  <section id="tab-scan" class="tab-content active">
+    <div class="card">
+      <h2>Pindai Lembar Jawaban (LJK)</h2>
+      <p class="hint">
+        Arahkan kamera hingga keempat kotak hitam sudut LJK sejajar dengan bingkai, atau gunakan <b>Unggah Foto</b> / <b>Coba Demo</b> untuk langsung menguji deteksi PG, PGK, dan Menjodohkan.
+      </p>
+      <div class="btn-group" style="margin-bottom:10px;">
+        <button class="btn btn-primary" onclick="startCamera()">📷 Buka Kamera</button>
+        <button class="btn btn-outline" onclick="stopCamera()" id="btnStopCam" style="display:none;">⏹ Stop</button>
+        <button class="btn btn-success" onclick="captureAndScan()" id="btnCapture" style="display:none;">⚡ Jepret & Nilai</button>
+        <label class="btn btn-outline" style="margin:0;">
+          🖼️ Unggah Foto
+          <input type="file" accept="image/*" id="uploadInput" hidden onchange="handleFileUpload(event)" />
+        </label>
+        <button class="btn btn-warning" onclick="runDemoScan()">🧪 Coba Demo</button>
+      </div>
+
+      <div class="scanner-box">
+        <video id="video" playsinline muted style="display:none;"></video>
+        <canvas id="scanCanvas"></canvas>
+        <div class="guide-overlay" id="guideOverlay" style="display:none;">
+          <div class="corner c-tl"></div>
+          <div class="corner c-tr"></div>
+          <div class="corner c-bl"></div>
+          <div class="corner c-br"></div>
         </div>
-        <!-- Navigasi Tab Desktop (tampil di md ke atas) -->
-        <nav class="hidden md:block bg-white/10 border-t border-white/10">
-            <div class="max-w-4xl mx-auto px-4 flex gap-1">
-                <button onclick="switchTab('scan')" data-tab="scan" class="nav-btn-desktop px-4 py-2.5 text-sm font-medium border-b-2 border-emerald-400 text-white flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                    Pindai (Scan)
-                </button>
-                <button onclick="switchTab('key')" data-tab="key" class="nav-btn-desktop px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-indigo-200 hover:text-white flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                    Kunci Jawaban
-                </button>
-                <button onclick="switchTab('print')" data-tab="print" class="nav-btn-desktop px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-indigo-200 hover:text-white flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                    Cetak Lembar
-                </button>
-                <button onclick="switchTab('history')" data-tab="history" class="nav-btn-desktop px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-indigo-200 hover:text-white flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                    Hasil & Riwayat
-                </button>
-            </div>
-        </nav>
-    </header>
-
-    <!-- Notifikasi Toast (pengganti alert()) -->
-    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden max-w-sm w-[90%] bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5 transition-all">
-        <span id="toastIcon">ℹ️</span>
-        <span id="toastMsg" class="flex-1">Pesan notifikasi</span>
+      </div>
     </div>
 
-    <!-- Konten Utama -->
-    <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-4 space-y-4">
+    <!-- HASIL PEMINDAIAN TERAKHIR -->
+    <div class="card" id="resultCard" style="display:none;">
+      <h2>Hasil Koreksi Terakhir</h2>
 
-        <!-- ==================== TAB 1: PINDAI (SCAN) ==================== -->
-        <section id="tab-scan" class="tab-content active space-y-4">
-            <!-- Area Kamera / Hasil Pindaian Canvas -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                        <span id="scanStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
-                        <h2 class="font-semibold text-sm text-slate-800" id="scanModeTitle">Pratinjau Kamera</h2>
-                    </div>
-                    <button id="btnResetCamera" onclick="resetToCamera()" class="hidden text-xs font-semibold text-brand-600 hover:text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg">
-                        Pindai Ulang
-                    </button>
-                </div>
-
-                <!-- Viewport Kamera / Canvas -->
-                <div class="relative bg-slate-900 w-full aspect-[3/4] sm:aspect-[4/3] max-h-[60vh] mx-auto overflow-hidden flex items-center justify-center">
-                    <!-- Video WebRTC -->
-                    <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
-
-                    <!-- Canvas Hasil Deteksi OMR -->
-                    <canvas id="scanCanvas" class="w-full h-full object-contain hidden bg-slate-950"></canvas>
-
-                    <!-- Overlay 4 Sudut Penanda (Corner Markers) -->
-                    <div id="cameraOverlay" class="absolute inset-0 pointer-events-none flex items-center justify-center p-6 sm:p-10 hidden">
-                        <div class="relative w-full h-full max-w-[360px] max-h-[480px] border border-white/25 rounded-lg">
-                            <!-- Sudut Kiri Atas -->
-                            <div class="absolute -top-0.5 -left-0.5 w-8 h-8 border-t-4 border-l-4 border-emerald-400 rounded-tl-md"></div>
-                            <!-- Sudut Kanan Atas -->
-                            <div class="absolute -top-0.5 -right-0.5 w-8 h-8 border-t-4 border-r-4 border-emerald-400 rounded-tr-md"></div>
-                            <!-- Sudut Kiri Bawah -->
-                            <div class="absolute -bottom-0.5 -left-0.5 w-8 h-8 border-b-4 border-l-4 border-emerald-400 rounded-bl-md"></div>
-                            <!-- Sudut Kanan Bawah -->
-                            <div class="absolute -bottom-0.5 -right-0.5 w-8 h-8 border-b-4 border-r-4 border-emerald-400 rounded-br-md"></div>
-                            <!-- Garis Animasi Scan -->
-                            <div class="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_12px_#34d399] animate-scan"></div>
-                            <!-- Label Panduan -->
-                            <div class="absolute -bottom-7 left-0 right-0 text-center">
-                                <span class="text-[11px] font-medium bg-black/60 text-white px-2.5 py-1 rounded-full backdrop-blur-sm">
-                                    Posisikan 4 kotak hitam lembar jawaban di dalam bingkai
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Pesan Fallback Jika Kamera Belum Aktif / Ditolak -->
-                    <div id="cameraFallback" class="text-center px-6 py-8 max-w-sm">
-                        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-indigo-400">
-                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
-                            </svg>
-                        </div>
-                        <p id="cameraFallbackTitle" class="text-white font-semibold text-sm mb-1">Kamera Belum Aktif</p>
-                        <p id="cameraFallbackDesc" class="text-slate-400 text-xs leading-relaxed mb-4">
-                            Izinkan akses kamera untuk memindai langsung, unggah foto lembar jawaban, atau coba mode demo di bawah.
-                        </p>
-                        <button onclick="startCamera()" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                            Aktifkan Kamera
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Bar Tombol Aksi Pemindaian -->
-                <div class="p-4 bg-slate-50 border-t border-slate-100 space-y-2.5">
-                    <button id="btnCapture" onclick="captureAndScan()" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold py-3 px-4 rounded-xl shadow-sm flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3" stroke-width="2"/></svg>
-                        Ambil Foto / Pindai
-                    </button>
-
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <!-- Unggah Gambar -->
-                        <label class="cursor-pointer bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs sm:text-sm py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition">
-                            <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                            Unggah Gambar
-                            <input type="file" id="imageUpload" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
-                        </label>
-
-                        <!-- Mode Demo -->
-                        <button onclick="runDemoScan()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-xs sm:text-sm py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            Coba Demo
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Ringkasan Cepat Hasil Pindaian (muncul setelah scan) -->
-            <div id="quickResultCard" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Hasil Koreksi Terdeteksi</p>
-                        <div class="flex items-baseline gap-2 mt-0.5">
-                            <span id="quickScore" class="text-3xl font-extrabold text-brand-900">0</span>
-                            <span class="text-sm font-medium text-slate-400">/ 100</span>
-                        </div>
-                    </div>
-                    <button onclick="switchTab('history')" class="text-xs font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-2 rounded-xl transition flex items-center gap-1">
-                        Lihat Rincian
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    </button>
-                </div>
-                <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
-                    <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2 text-center">
-                        <p class="text-lg font-bold text-emerald-700" id="quickCorrect">0</p>
-                        <p class="text-[11px] font-medium text-emerald-600">Benar</p>
-                    </div>
-                    <div class="bg-rose-50 border border-rose-100 rounded-xl p-2 text-center">
-                        <p class="text-lg font-bold text-rose-700" id="quickWrong">0</p>
-                        <p class="text-[11px] font-medium text-rose-600">Salah</p>
-                    </div>
-                    <div class="bg-amber-50 border border-amber-100 rounded-xl p-2 text-center">
-                        <p class="text-lg font-bold text-amber-700" id="quickBlank">0</p>
-                        <p class="text-[11px] font-medium text-amber-600">Kosong/Ganda</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Panduan Singkat & Legenda Warna -->
-            <div class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
-                <span class="font-semibold text-brand-900">Legenda Deteksi:</span>
-                <div class="flex flex-wrap items-center gap-3">
-                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Benar</span>
-                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Salah</span>
-                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Kosong / Ganda</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== TAB 2: KUNCI JAWABAN ==================== -->
-        <section id="tab-key" class="tab-content space-y-4">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                    <div>
-                        <h2 class="font-bold text-base text-slate-900">Pengaturan Kunci Jawaban</h2>
-                        <p class="text-xs text-slate-500">Perubahan tersimpan otomatis di perangkat Anda.</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <label for="questionCountSelect" class="text-xs font-semibold text-slate-600">Jumlah Soal:</label>
-                        <select id="questionCountSelect" onchange="changeQuestionCount(this.value)" class="text-sm font-semibold bg-slate-50 border border-slate-300 text-slate-800 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                            <option value="10">10 Soal</option>
-                            <option value="20">20 Soal</option>
-                            <option value="25">25 Soal</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Info Bobot Nilai -->
-                <div class="flex items-center justify-between bg-brand-50 border border-brand-100 rounded-xl px-3.5 py-2.5 text-xs">
-                    <span class="text-brand-900 font-medium">Bobot per soal benar (Skala 0–100):</span>
-                    <span id="weightPerQuestion" class="font-bold text-brand-700 bg-white px-2.5 py-1 rounded-lg border border-brand-200">10.00 poin</span>
-                </div>
-
-                <!-- Grid Kunci Jawaban -->
-                <div id="answerKeyGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <!-- Dirender oleh JS -->
-                </div>
-
-                <div class="pt-2 flex flex-wrap gap-2 justify-end border-t border-slate-100">
-                    <button onclick="randomizeAnswerKey()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl transition">
-                        Isi Acak
-                    </button>
-                    <button onclick="resetAnswerKey()" class="text-xs font-semibold text-brand-700 hover:bg-brand-100 bg-brand-50 px-3 py-2 rounded-xl transition">
-                        Reset Default (A, B, C, D...)
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== TAB 3: CETAK LEMBAR (LJK) ==================== -->
-        <section id="tab-print" class="tab-content space-y-4">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                        <h2 class="font-bold text-base text-slate-900">Generator Lembar Jawaban (LJK)</h2>
-                        <p class="text-xs text-slate-500">Dilengkapi 4 kotak hitam (fiducial markers) agar mudah dipindai kamera.</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button onclick="downloadLJKPng()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                            Unduh PNG
-                        </button>
-                        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                            Cetak
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Pratinjau LJK Siap Cetak -->
-                <div id="ljkPrintArea" class="bg-slate-100 rounded-2xl p-4 flex justify-center border border-slate-200 overflow-x-auto">
-                    <canvas id="ljkCanvas" class="bg-white shadow-md rounded border border-slate-300 max-w-full h-auto"></canvas>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== TAB 4: HASIL & RIWAYAT ==================== -->
-        <section id="tab-history" class="tab-content space-y-4">
-            <!-- Detail Hasil Terbaru -->
-            <div id="latestResultSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-bold text-base text-slate-900">Hasil Koreksi Terbaru</h2>
-                    <span id="latestTimestamp" class="text-[11px] text-slate-400">Belum ada data</span>
-                </div>
-
-                <div id="noLatestResult" class="text-center py-8 text-slate-400 text-sm">
-                    Belum ada lembar jawaban yang dipindai. Silakan buka tab <strong>Pindai</strong> dan coba foto atau klik <strong>Coba Demo</strong>.
-                </div>
-
-                <div id="latestResultContent" class="hidden space-y-4">
-                    <!-- Kartu Skor Utama -->
-                    <div class="bg-gradient-to-br from-brand-900 to-brand-700 text-white rounded-2xl p-4 flex items-center justify-between">
-                        <div>
-                            <p class="text-indigo-200 text-xs font-medium">Skor Akhir</p>
-                            <div class="flex items-baseline gap-1.5 mt-0.5">
-                                <span id="detailScore" class="text-4xl font-extrabold">0</span>
-                                <span class="text-indigo-200 text-sm">/ 100</span>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2 text-center">
-                            <div class="bg-white/10 rounded-xl px-2.5 py-1.5">
-                                <p id="detailCorrect" class="font-bold text-emerald-300 text-base">0</p>
-                                <p class="text-[10px] text-indigo-100">Benar</p>
-                            </div>
-                            <div class="bg-white/10 rounded-xl px-2.5 py-1.5">
-                                <p id="detailWrong" class="font-bold text-rose-300 text-base">0</p>
-                                <p class="text-[10px] text-indigo-100">Salah</p>
-                            </div>
-                            <div class="bg-white/10 rounded-xl px-2.5 py-1.5">
-                                <p id="detailBlank" class="font-bold text-amber-300 text-base">0</p>
-                                <p class="text-[10px] text-indigo-100">Kosong</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Form Simpan ke Riwayat -->
-                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
-                        <p class="text-xs font-semibold text-slate-700">Identitas Peserta</p>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <input type="text" id="studentNumberInput" placeholder="No. Peserta (mis: 001)" class="text-sm bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                            <input type="text" id="studentNameInput" placeholder="Nama Siswa (wajib/default)" class="text-sm bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 sm:col-span-2">
-                        </div>
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="text" id="studentClassInput" placeholder="Kelas (mis: VII-A atau XII IPA 1)" class="flex-1 text-sm bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                            <button onclick="saveCurrentResultToHistory()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-                                Simpan ke Riwayat
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Tabel Rincian Per Nomor -->
-                    <div class="border border-slate-200 rounded-xl overflow-hidden">
-                        <div class="max-h-72 overflow-y-auto">
-                            <table class="w-full text-sm text-left">
-                                <thead class="bg-slate-50 text-slate-600 text-xs uppercase sticky top-0 border-b border-slate-200">
-                                    <tr>
-                                        <th class="px-3 py-2.5 font-semibold w-12 text-center">No</th>
-                                        <th class="px-3 py-2.5 font-semibold text-center">Terdeteksi</th>
-                                        <th class="px-3 py-2.5 font-semibold text-center">Kunci</th>
-                                        <th class="px-3 py-2.5 font-semibold text-right">Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="detailTableBody" class="divide-y divide-slate-100">
-                                    <!-- Dirender oleh JS -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Daftar Riwayat Tersimpan -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="font-bold text-base text-slate-900">Riwayat Koreksi Tersimpan</h2>
-                    <div class="flex items-center gap-2">
-                        <button onclick="exportHistoryToCSV()" id="btnExportCSV" disabled class="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                            Ekspor CSV
-                        </button>
-                        <button onclick="openClearHistoryModal()" id="btnClearHistory" class="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg transition hidden">
-                            Hapus Riwayat
-                        </button>
-                    </div>
-                </div>
-                <div id="historyList" class="space-y-2">
-                    <!-- Dirender oleh JS -->
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- Modal Konfirmasi Hapus Riwayat (pengganti confirm()) -->
-    <div id="confirmDeleteModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
-            <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                </div>
-                <div>
-                    <h3 class="font-bold text-slate-900 text-sm">Hapus Semua Riwayat?</h3>
-                    <p class="text-xs text-slate-500 mt-1">Tindakan ini akan menghapus seluruh data nilai siswa yang tersimpan di perangkat Anda dan tidak dapat dibatalkan.</p>
-                </div>
-            </div>
-            <div class="flex justify-end gap-2">
-                <button onclick="closeClearHistoryModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
-                <button onclick="confirmClearAllHistory()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">Ya, Hapus Semua</button>
-            </div>
+      <div class="score-banner">
+        <div class="stat-box">
+          <div class="val blue" id="resScore">0</div>
+          <div class="lbl">Nilai (0–100)</div>
         </div>
+        <div class="stat-box">
+          <div class="val green" id="resCorrect">0</div>
+          <div class="lbl">Benar</div>
+        </div>
+        <div class="stat-box">
+          <div class="val red" id="resWrong">0</div>
+          <div class="lbl">Salah</div>
+        </div>
+        <div class="stat-box">
+          <div class="val amber" id="resEmpty">0</div>
+          <div class="lbl">Kosong/Parsial</div>
+        </div>
+      </div>
+
+      <div id="resSectionSummary" class="hint" style="font-weight:600; color:#1e293b;"></div>
+
+      <h3>Identitas Peserta</h3>
+      <div class="row">
+        <div>
+          <label>No. Peserta</label>
+          <input type="text" id="inNoPeserta" placeholder="mis: 001" />
+        </div>
+        <div>
+          <label>Nama Siswa</label>
+          <input type="text" id="inNama" placeholder="mis: Budi Santoso" />
+        </div>
+        <div>
+          <label>Kelas</label>
+          <input type="text" id="inKelas" placeholder="mis: 8A" />
+        </div>
+      </div>
+      <button class="btn btn-success" onclick="saveCurrentResult()">💾 Simpan ke Riwayat</button>
+
+      <h3>Rincian Per Nomor</h3>
+      <div id="resDetailList" class="detail-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: KUNCI JAWABAN -->
+  <section id="tab-keys" class="tab-content">
+    <div class="card">
+      <h2>Pengaturan Struktur Soal</h2>
+      <div class="row">
+        <div>
+          <label>Jumlah PG (A–D)</label>
+          <input type="number" id="cfgPG" min="0" max="20" value="5" onchange="applyConfig()" />
+        </div>
+        <div>
+          <label>Jumlah PGK (A–D)</label>
+          <input type="number" id="cfgPGK" min="0" max="15" value="3" onchange="applyConfig()" />
+        </div>
+        <div>
+          <label>Menjodohkan (A–E)</label>
+          <input type="number" id="cfgMatch" min="0" max="15" value="3" onchange="applyConfig()" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Metode Penilaian PGK</label>
+          <select id="cfgPGKMode" onchange="applyConfig()">
+            <option value="all">Tepat Penuh (All-or-Nothing)</option>
+            <option value="partial">Parsial (Skor Proporsional)</option>
+          </select>
+        </div>
+      </div>
+      <p class="hint">
+        Setiap perubahan langsung tersimpan otomatis di memori browser (<b>localStorage</b>). Untuk <b>PGK</b>, Anda bisa mengetuk lebih dari satu huruf.
+      </p>
     </div>
 
-    <!-- Bottom Navigation Bar (Mobile-First, tampil di bawah md) -->
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
-        <div class="grid grid-cols-4 h-16">
-            <button onclick="switchTab('scan')" data-tab="scan" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-brand-600">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                <span class="text-[10px] font-semibold">Pindai</span>
-            </button>
-            <button onclick="switchTab('key')" data-tab="key" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-slate-400">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                <span class="text-[10px] font-semibold">Kunci</span>
-            </button>
-            <button onclick="switchTab('print')" data-tab="print" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-slate-400">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                <span class="text-[10px] font-semibold">Cetak LJK</span>
-            </button>
-            <button onclick="switchTab('history')" data-tab="history" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-slate-400">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                <span class="text-[10px] font-semibold">Riwayat</span>
-            </button>
+    <div class="card" id="keySectionPG">
+      <h2>Kunci: Pilihan Ganda (PG)</h2>
+      <div id="keyListPG"></div>
+    </div>
+
+    <div class="card" id="keySectionPGK">
+      <h2>Kunci: Pilihan Ganda Kompleks (PGK)</h2>
+      <div id="keyListPGK"></div>
+    </div>
+
+    <div class="card" id="keySectionMatch">
+      <h2>Kunci: Menjodohkan (A–E)</h2>
+      <div id="keyListMatch"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: CETAK LJK -->
+  <section id="tab-print" class="tab-content">
+    <div class="card no-print">
+      <h2>Pengaturan Kertas & Cetak LJK</h2>
+      <div class="row">
+        <div>
+          <label>Ukuran Kertas</label>
+          <select id="paperPreset" onchange="onPaperPresetChange()">
+            <option value="A4">A4 (210 × 297 mm)</option>
+            <option value="F4">F4 / Folio (215 × 330 mm)</option>
+            <option value="Letter">Letter (216 × 279 mm)</option>
+            <option value="A5">A5 (148 × 210 mm)</option>
+            <option value="Custom">Kustom (mm)</option>
+          </select>
         </div>
-    </nav>
+        <div>
+          <label>Lebar (mm)</label>
+          <input type="number" id="paperW" value="210" min="100" max="420" onchange="renderLJK()" />
+        </div>
+        <div>
+          <label>Tinggi (mm)</label>
+          <input type="number" id="paperH" value="297" min="120" max="500" onchange="renderLJK()" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Judul Ujian</label>
+          <input type="text" id="examTitle" value="LEMBAR JAWABAN KOMPUTER (LJK)" oninput="renderLJK()" />
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="downloadLJK()">⬇️ Unduh PNG</button>
+        <button class="btn btn-outline" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+      </div>
+      <p class="hint">Pastikan keempat <b>kotak hitam sudut</b> ikut tercetak utuh dan tidak terpotong margin printer.</p>
+    </div>
 
-    <script>
-        // ==================== STATE & KONFIGURASI ====================
-        const OPTIONS = ['A', 'B', 'C', 'D'];
-        const STORAGE_KEY_SETTINGS = 'smart_omr_settings_v1';
-        const STORAGE_KEY_HISTORY = 'smart_omr_history_v1';
+    <div class="card">
+      <div class="ljk-preview-wrap">
+        <canvas id="ljkCanvas"></canvas>
+      </div>
+    </div>
+  </section>
 
-        let state = {
-            questionCount: 10,
-            answerKey: [], // ['A', 'B', ...]
-            history: [],   // array hasil koreksi tersimpan
-            latestResult: null,
-            cameraStream: null,
-            cameraActive: false
-        };
+  <!-- TAB 4: HASIL & RIWAYAT -->
+  <section id="tab-history" class="tab-content">
+    <div class="card">
+      <h2>Rekap Nilai & Ekspor CSV</h2>
+      <div class="btn-group" style="margin-bottom:12px;">
+        <button class="btn btn-success" id="btnExportCSV" onclick="exportCSV()" disabled>📊 Ekspor CSV (Excel)</button>
+        <button class="btn btn-danger" id="btnClearHistory" onclick="openClearModal()" disabled>🗑️ Hapus Riwayat</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>No. Peserta</th>
+              <th>Nama</th>
+              <th>Kelas</th>
+              <th>PG</th>
+              <th>PGK</th>
+              <th>Jodoh</th>
+              <th>Nilai</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="8" style="text-align:center;color:#64748b;padding:18px;">Belum ada data nilai tersimpan.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 
-        // ==================== INISIALISASI ====================
-        window.addEventListener('DOMContentLoaded', () => {
-            loadFromStorage();
-            renderAnswerKeyUI();
-            renderLJKCanvas(null);
-            renderHistoryList();
-            startCamera(); // Coba aktifkan kamera otomatis
-        });
+</main>
 
-        function loadFromStorage() {
-            try {
-                const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEY_SETTINGS));
-                if (savedSettings && Array.isArray(savedSettings.answerKey)) {
-                    state.questionCount = savedSettings.questionCount || 10;
-                    state.answerKey = savedSettings.answerKey;
-                } else {
-                    state.questionCount = 10;
-                    state.answerKey = generateDefaultKey(10);
-                }
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="active" onclick="switchTab('scan', this)"><span class="icon">📷</span>Pindai</button>
+  <button onclick="switchTab('keys', this)"><span class="icon">🔑</span>Kunci</button>
+  <button onclick="switchTab('print', this)"><span class="icon">🖨️</span>Cetak LJK</button>
+  <button onclick="switchTab('history', this)"><span class="icon">📋</span>Riwayat</button>
+</nav>
 
-                const savedHistory = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY));
-                if (Array.isArray(savedHistory)) {
-                    state.history = savedHistory;
-                }
-            } catch (e) {
-                state.questionCount = 10;
-                state.answerKey = generateDefaultKey(10);
-                state.history = [];
-            }
-            document.getElementById('questionCountSelect').value = state.questionCount;
-            updateHeaderBadge();
+<!-- Modal Konfirmasi Hapus -->
+<div class="modal-backdrop" id="clearModal">
+  <div class="modal">
+    <h3>Hapus Semua Riwayat?</h3>
+    <p>Tindakan ini akan menghapus seluruh data nilai siswa yang tersimpan di browser ini. Pastikan Anda sudah mengekspor ke CSV jika diperlukan.</p>
+    <div class="btn-group" style="justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeClearModal()">Batal</button>
+      <button class="btn btn-danger" onclick="confirmClearHistory()">Ya, Hapus</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ====== STATE & STORAGE ======
+  const STORAGE_KEY_CFG = 'smart_omr_v2_cfg';
+  const STORAGE_KEY_HIS = 'smart_omr_v2_his';
+
+  const PAPER_PRESETS = {
+    A4: { w: 210, h: 297 },
+    F4: { w: 215, h: 330 },
+    Letter: { w: 216, h: 279 },
+    A5: { w: 148, h: 210 }
+  };
+
+  let config = {
+    pgCount: 5,
+    pgkCount: 3,
+    matchCount: 3,
+    pgkMode: 'all', // 'all' | 'partial'
+    pgKeys: ['A', 'B', 'C', 'D', 'A'],
+    pgkKeys: [['A', 'C'], ['B', 'D'], ['A', 'B']],
+    matchKeys: ['B', 'D', 'A']
+  };
+
+  let history = [];
+  let lastResult = null;
+  let cameraStream = null;
+  let currentLayout = null;
+
+  function loadState() {
+    try {
+      const savedCfg = localStorage.getItem(STORAGE_KEY_CFG);
+      if (savedCfg) config = Object.assign(config, JSON.parse(savedCfg));
+      const savedHis = localStorage.getItem(STORAGE_KEY_HIS);
+      if (savedHis) history = JSON.parse(savedHis);
+    } catch (e) {}
+    normalizeKeys();
+    syncConfigInputs();
+    renderKeyEditors();
+    renderHistory();
+    renderLJK();
+  }
+
+  function saveConfig() {
+    try { localStorage.setItem(STORAGE_KEY_CFG, JSON.stringify(config)); } catch (e) {}
+  }
+
+  function saveHistory() {
+    try { localStorage.setItem(STORAGE_KEY_HIS, JSON.stringify(history)); } catch (e) {}
+  }
+
+  function normalizeKeys() {
+    while (config.pgKeys.length < config.pgCount) config.pgKeys.push('A');
+    config.pgKeys = config.pgKeys.slice(0, config.pgCount);
+
+    while (config.pgkKeys.length < config.pgkCount) config.pgkKeys.push(['A']);
+    config.pgkKeys = config.pgkKeys.slice(0, config.pgkCount);
+
+    while (config.matchKeys.length < config.matchCount) config.matchKeys.push('A');
+    config.matchKeys = config.matchKeys.slice(0, config.matchCount);
+  }
+
+  function syncConfigInputs() {
+    document.getElementById('cfgPG').value = config.pgCount;
+    document.getElementById('cfgPGK').value = config.pgkCount;
+    document.getElementById('cfgMatch').value = config.matchCount;
+    document.getElementById('cfgPGKMode').value = config.pgkMode;
+  }
+
+  function applyConfig() {
+    config.pgCount = Math.max(0, Math.min(20, parseInt(document.getElementById('cfgPG').value || 0, 10)));
+    config.pgkCount = Math.max(0, Math.min(15, parseInt(document.getElementById('cfgPGK').value || 0, 10)));
+    config.matchCount = Math.max(0, Math.min(15, parseInt(document.getElementById('cfgMatch').value || 0, 10)));
+    config.pgkMode = document.getElementById('cfgPGKMode').value;
+    normalizeKeys();
+    saveConfig();
+    renderKeyEditors();
+    renderLJK();
+    showToast('Pengaturan soal diperbarui');
+  }
+
+  // ====== UI NAVIGATION & TOAST ======
+  function switchTab(id, btn) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    document.querySelectorAll('nav.bottom-nav button').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    if (id === 'print') renderLJK();
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.style.display = 'none', 2400);
+  }
+
+  // ====== KEY EDITORS ======
+  function renderKeyEditors() {
+    // PG
+    const pgSec = document.getElementById('keySectionPG');
+    const pgList = document.getElementById('keyListPG');
+    pgSec.style.display = config.pgCount > 0 ? 'block' : 'none';
+    pgList.innerHTML = '';
+    for (let i = 0; i < config.pgCount; i++) {
+      const row = document.createElement('div');
+      row.className = 'key-row';
+      const opts = ['A', 'B', 'C', 'D'].map(o =>
+        `<button class="opt-btn ${config.pgKeys[i] === o ? 'selected' : ''}" onclick="setPGKey(${i}, '${o}')">${o}</button>`
+      ).join('');
+      row.innerHTML = `<span class="q-num">PG ${i + 1}</span><div class="opt-group">${opts}</div>`;
+      pgList.appendChild(row);
+    }
+
+    // PGK
+    const pgkSec = document.getElementById('keySectionPGK');
+    const pgkList = document.getElementById('keyListPGK');
+    pgkSec.style.display = config.pgkCount > 0 ? 'block' : 'none';
+    pgkList.innerHTML = '';
+    for (let i = 0; i < config.pgkCount; i++) {
+      const row = document.createElement('div');
+      row.className = 'key-row';
+      const arr = config.pgkKeys[i] || [];
+      const opts = ['A', 'B', 'C', 'D'].map(o =>
+        `<button class="opt-btn ${arr.includes(o) ? 'selected' : ''}" onclick="togglePGKKey(${i}, '${o}')">${o}</button>`
+      ).join('');
+      row.innerHTML = `<span class="q-num">PGK ${i + 1}</span><div class="opt-group">${opts}</div>`;
+      pgkList.appendChild(row);
+    }
+
+    // Match
+    const mSec = document.getElementById('keySectionMatch');
+    const mList = document.getElementById('keyListMatch');
+    mSec.style.display = config.matchCount > 0 ? 'block' : 'none';
+    mList.innerHTML = '';
+    for (let i = 0; i < config.matchCount; i++) {
+      const row = document.createElement('div');
+      row.className = 'key-row';
+      const opts = ['A', 'B', 'C', 'D', 'E'].map(o =>
+        `<button class="opt-btn ${config.matchKeys[i] === o ? 'selected' : ''}" onclick="setMatchKey(${i}, '${o}')">${o}</button>`
+      ).join('');
+      row.innerHTML = `<span class="q-num">Jodoh ${i + 1}</span><div class="opt-group">${opts}</div>`;
+      mList.appendChild(row);
+    }
+  }
+
+  function setPGKey(idx, val) {
+    config.pgKeys[idx] = val;
+    saveConfig();
+    renderKeyEditors();
+  }
+
+  function togglePGKKey(idx, val) {
+    const arr = config.pgkKeys[idx] ? [...config.pgkKeys[idx]] : [];
+    const pos = arr.indexOf(val);
+    if (pos >= 0) {
+      if (arr.length > 1) arr.splice(pos, 1);
+    } else {
+      arr.push(val);
+      arr.sort();
+    }
+    config.pgkKeys[idx] = arr;
+    saveConfig();
+    renderKeyEditors();
+  }
+
+  function setMatchKey(idx, val) {
+    config.matchKeys[idx] = val;
+    saveConfig();
+    renderKeyEditors();
+  }
+
+  // ====== LJK GENERATOR (WITH PAPER SIZE) ======
+  function onPaperPresetChange() {
+    const p = document.getElementById('paperPreset').value;
+    if (PAPER_PRESETS[p]) {
+      document.getElementById('paperW').value = PAPER_PRESETS[p].w;
+      document.getElementById('paperH').value = PAPER_PRESETS[p].h;
+    }
+    renderLJK();
+  }
+
+  function buildLJKLayout(wPx, hPx) {
+    const m = Math.round(wPx * 0.05);
+    const marker = Math.round(wPx * 0.042);
+    const innerLeft = m + marker + 16;
+    const innerRight = wPx - m - marker - 16;
+    let y = m + marker + 10;
+
+    // Header
+    const headerH = Math.round(hPx * 0.11);
+    y += headerH + 14;
+
+    const bubbles = [];
+    const r = Math.max(9, Math.min(13, Math.round(wPx * 0.0145)));
+    const rowGap = Math.round(r * 2.55);
+    const colGap = Math.round(r * 3.1);
+
+    // Block PG
+    const pgStartY = y;
+    for (let i = 0; i < config.pgCount; i++) {
+      y += rowGap;
+      ['A', 'B', 'C', 'D'].forEach((opt, oi) => {
+        bubbles.push({ type: 'PG', q: i, opt, x: innerLeft + 52 + oi * colGap, y: y - r * 0.4, r });
+      });
+    }
+    if (config.pgCount > 0) y += 22;
+
+    // Block PGK
+    const pgkStartY = y;
+    for (let i = 0; i < config.pgkCount; i++) {
+      y += rowGap;
+      ['A', 'B', 'C', 'D'].forEach((opt, oi) => {
+        bubbles.push({ type: 'PGK', q: i, opt, x: innerLeft + 52 + oi * colGap, y: y - r * 0.4, r });
+      });
+    }
+    if (config.pgkCount > 0) y += 22;
+
+    // Block Menjodohkan
+    const matchStartY = y;
+    for (let i = 0; i < config.matchCount; i++) {
+      y += rowGap;
+      ['A', 'B', 'C', 'D', 'E'].forEach((opt, oi) => {
+        bubbles.push({ type: 'MATCH', q: i, opt, x: innerLeft + 52 + oi * colGap, y: y - r * 0.4, r });
+      });
+    }
+
+    return {
+      wPx, hPx, m, marker, innerLeft, innerRight, headerH,
+      pgStartY, pgkStartY, matchStartY, r, rowGap, colGap, bubbles
+    };
+  }
+
+  function renderLJK(targetCanvas = null, demoAnswers = null) {
+    const wMm = Math.max(100, parseFloat(document.getElementById('paperW').value) || 210);
+    const hMm = Math.max(120, parseFloat(document.getElementById('paperH').value) || 297);
+    const pageStyle = document.getElementById('dynamicPageStyle');
+    if (pageStyle) pageStyle.textContent = `@page { size: ${wMm}mm ${hMm}mm; margin: 0; }`;
+
+    const canvas = targetCanvas || document.getElementById('ljkCanvas');
+    const pxPerMm = 3.6;
+    const W = Math.round(wMm * pxPerMm);
+    const H = Math.round(hMm * pxPerMm);
+    canvas.width = W;
+    canvas.height = H;
+
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    const L = buildLJKLayout(W, H);
+    currentLayout = L;
+
+    // 4 Corner Fiducial Markers
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(L.m, L.m, L.marker, L.marker);
+    ctx.fillRect(W - L.m - L.marker, L.m, L.marker, L.marker);
+    ctx.fillRect(L.m, H - L.m - L.marker, L.marker, L.marker);
+    ctx.fillRect(W - L.m - L.marker, H - L.m - L.marker, L.marker, L.marker);
+
+    // Header Box
+    const hy = L.m + L.marker + 10;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(L.innerLeft, hy, L.innerRight - L.innerLeft, L.headerH);
+
+    const title = document.getElementById('examTitle').value || 'LEMBAR JAWABAN KOMPUTER (LJK)';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(title, L.innerLeft + 12, hy + 26);
+
+    ctx.font = '13px sans-serif';
+    ctx.fillText('Nama Peserta : __________________________', L.innerLeft + 12, hy + 52);
+    ctx.fillText('No. Peserta  : ______________   Kelas : __________', L.innerLeft + 12, hy + 76);
+
+    // Section Labels
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillStyle = '#1e3a8a';
+    if (config.pgCount > 0) ctx.fillText('A. PILIHAN GANDA (Arsir 1 jawaban)', L.innerLeft, L.pgStartY);
+    if (config.pgkCount > 0) ctx.fillText('B. PILIHAN GANDA KOMPLEKS (Boleh > 1)', L.innerLeft, L.pgkStartY);
+    if (config.matchCount > 0) ctx.fillText('C. MENJODOHKAN (Arsir pasangan A–E)', L.innerLeft, L.matchStartY);
+
+    // Question Numbers & Bubbles
+    ctx.font = 'bold 12px sans-serif';
+    const drawnNums = new Set();
+    L.bubbles.forEach(b => {
+      const nKey = b.type + '_' + b.q;
+      if (!drawnNums.has(nKey)) {
+        drawnNums.add(nKey);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(`${b.q + 1}.`, L.innerLeft + 6, b.y + 4);
+      }
+
+      const filled = demoAnswers && demoAnswers[nKey] && demoAnswers[nKey].includes(b.opt);
+
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      if (filled) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = filled ? '#ffffff' : '#334155';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.opt, b.x, b.y + 0.5);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    });
+
+    return L;
+  }
+
+  function downloadLJK() {
+    renderLJK();
+    const canvas = document.getElementById('ljkCanvas');
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `LJK-${document.getElementById('paperPreset').value}.png`;
+    a.click();
+    showToast('Gambar LJK berhasil diunduh');
+  }
+
+  // ====== CAMERA & UPLOAD ======
+  async function startCamera() {
+    try {
+      const video = document.getElementById('video');
+      const scanCanvas = document.getElementById('scanCanvas');
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false
+      });
+      video.srcObject = cameraStream;
+      await video.play();
+      video.style.display = 'block';
+      scanCanvas.style.display = 'none';
+      document.getElementById('guideOverlay').style.display = 'block';
+      document.getElementById('btnStopCam').style.display = 'inline-flex';
+      document.getElementById('btnCapture').style.display = 'inline-flex';
+    } catch (err) {
+      showToast('Kamera tidak bisa dibuka. Gunakan HTTPS (GitHub Pages) atau Unggah Foto.');
+    }
+  }
+
+  function stopCamera() {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(t => t.stop());
+      cameraStream = null;
+    }
+    document.getElementById('video').style.display = 'none';
+    document.getElementById('scanCanvas').style.display = 'block';
+    document.getElementById('guideOverlay').style.display = 'none';
+    document.getElementById('btnStopCam').style.display = 'none';
+    document.getElementById('btnCapture').style.display = 'none';
+  }
+
+  function captureAndScan() {
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('scanCanvas');
+    canvas.width = video.videoWidth || 720;
+    canvas.height = video.videoHeight || 960;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    stopCamera();
+    gradeCanvas(canvas);
+  }
+
+  function handleFileUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    stopCamera();
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.getElementById('scanCanvas');
+      const scale = Math.min(1, 900 / img.width);
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      gradeCanvas(canvas);
+    };
+    img.src = URL.createObjectURL(file);
+  }
+
+  // ====== DEMO & GRADING ENGINE ======
+  function runDemoScan() {
+    stopCamera();
+    const demoAnswers = {};
+
+    // PG: mayoritas benar, 1 salah
+    for (let i = 0; i < config.pgCount; i++) {
+      demoAnswers['PG_' + i] = i === config.pgCount - 1 && config.pgCount > 1
+        ? [config.pgKeys[i] === 'A' ? 'B' : 'A']
+        : [config.pgKeys[i]];
+    }
+
+    // PGK: 1 benar penuh, 1 parsial (jika ada)
+    for (let i = 0; i < config.pgkCount; i++) {
+      if (i === 1 && config.pgkKeys[i].length > 1) {
+        demoAnswers['PGK_' + i] = [config.pgkKeys[i][0]];
+      } else {
+        demoAnswers['PGK_' + i] = [...config.pgkKeys[i]];
+      }
+    }
+
+    // Match: benar semua kecuali terakhir
+    for (let i = 0; i < config.matchCount; i++) {
+      demoAnswers['MATCH_' + i] = i === config.matchCount - 1 && config.matchCount > 1
+        ? [config.matchKeys[i] === 'E' ? 'A' : 'E']
+        : [config.matchKeys[i]];
+    }
+
+    const scanCanvas = document.getElementById('scanCanvas');
+    const L = renderLJK(scanCanvas, demoAnswers);
+    gradeCanvas(scanCanvas, L);
+    showToast('Mode Demo selesai dipindai!');
+  }
+
+  function sampleDarkness(ctx, cx, cy, r) {
+    const rad = Math.max(3, Math.floor(r * 0.65));
+    const data = ctx.getImageData(Math.max(0, Math.round(cx - rad)), Math.max(0, Math.round(cy - rad)), rad * 2, rad * 2).data;
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      sum += lum;
+      count++;
+    }
+    return count ? sum / count : 255;
+  }
+
+  function gradeCanvas(canvas, layoutOverride = null) {
+    const ctx = canvas.getContext('2d');
+    const L = layoutOverride || buildLJKLayout(canvas.width, canvas.height);
+
+    // Baca arsiran tiap bubble
+    const detected = {};
+    L.bubbles.forEach(b => {
+      const lum = sampleDarkness(ctx, b.x, b.y, b.r);
+      const isDark = lum < 155;
+      const key = b.type + '_' + b.q;
+      if (!detected[key]) detected[key] = [];
+      if (isDark) detected[key].push(b.opt);
+    });
+
+    let totalItems = config.pgCount + config.pgkCount + config.matchCount;
+    if (totalItems === 0) {
+      showToast('Tambahkan minimal 1 soal di tab Kunci!');
+      return;
+    }
+
+    let pgScore = 0, pgkScore = 0, matchScore = 0;
+    let correctCount = 0, wrongCount = 0, partialOrEmpty = 0;
+    const details = [];
+
+    // Nilai PG
+    for (let i = 0; i < config.pgCount; i++) {
+      const key = config.pgKeys[i];
+      const ans = detected['PG_' + i] || [];
+      let status = 'bad';
+      if (ans.length === 0) { status = 'empty'; partialOrEmpty++; }
+      else if (ans.length === 1 && ans[0] === key) { status = 'ok'; pgScore += 1; correctCount++; }
+      else { wrongCount++; }
+      details.push({ label: `PG ${i + 1}`, ans: ans.join(',') || '-', key, status });
+      drawMarks(ctx, L.bubbles, 'PG', i, [key], ans, status);
+    }
+
+    // Nilai PGK
+    for (let i = 0; i < config.pgkCount; i++) {
+      const keyArr = [...config.pgkKeys[i]].sort();
+      const ansArr = [...(detected['PGK_' + i] || [])].sort();
+      let status = 'bad';
+      let s = 0;
+
+      if (ansArr.length === 0) {
+        status = 'empty';
+        partialOrEmpty++;
+      } else {
+        const exact = ansArr.length === keyArr.length && ansArr.every((v, idx) => v === keyArr[idx]);
+        if (exact) {
+          s = 1;
+          status = 'ok';
+          correctCount++;
+        } else if (config.pgkMode === 'partial') {
+          const hit = ansArr.filter(v => keyArr.includes(v)).length;
+          const wrong = ansArr.filter(v => !keyArr.includes(v)).length;
+          s = Math.max(0, (hit - wrong) / keyArr.length);
+          if (s > 0) { status = 'part'; partialOrEmpty++; }
+          else { wrongCount++; }
+        } else {
+          wrongCount++;
         }
-
-        function saveSettingsToStorage() {
-            localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify({
-                questionCount: state.questionCount,
-                answerKey: state.answerKey
-            }));
-            updateHeaderBadge();
-        }
-
-        function saveHistoryToStorage() {
-            localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(state.history));
-        }
-
-        function generateDefaultKey(count) {
-            return Array.from({ length: count }, (_, i) => OPTIONS[i % 4]);
-        }
-
-        function updateHeaderBadge() {
-            document.getElementById('headerBadgeCount').textContent = `${state.questionCount} Soal`;
-            const weight = (100 / state.questionCount).toFixed(2);
-            document.getElementById('weightPerQuestion').textContent = `${weight} poin`;
-        }
-
-        // ==================== TOAST NOTIFICATION ====================
-        let toastTimer;
-        function showToast(msg, icon = '✅') {
-            const toast = document.getElementById('toast');
-            document.getElementById('toastMsg').textContent = msg;
-            document.getElementById('toastIcon').textContent = icon;
-            toast.classList.remove('hidden');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
-        }
-
-        // ==================== NAVIGASI TAB ====================
-        function switchTab(tabId) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-            document.getElementById(`tab-${tabId}`).classList.add('active');
-
-            // Update desktop nav
-            document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
-                if (btn.dataset.tab === tabId) {
-                    btn.classList.add('border-emerald-400', 'text-white');
-                    btn.classList.remove('border-transparent', 'text-indigo-200');
-                } else {
-                    btn.classList.remove('border-emerald-400', 'text-white');
-                    btn.classList.add('border-transparent', 'text-indigo-200');
-                }
-            });
-
-            // Update mobile nav
-            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
-                if (btn.dataset.tab === tabId) {
-                    btn.classList.add('text-brand-600');
-                    btn.classList.remove('text-slate-400');
-                } else {
-                    btn.classList.remove('text-brand-600');
-                    btn.classList.add('text-slate-400');
-                }
-            });
-
-            if (tabId === 'print') {
-                renderLJKCanvas(null);
-            }
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        // ==================== TAB 2: KUNCI JAWABAN ====================
-        function changeQuestionCount(val) {
-            const newCount = parseInt(val, 10);
-            const oldKey = state.answerKey;
-            const newKey = [];
-            for (let i = 0; i < newCount; i++) {
-                newKey.push(oldKey[i] || OPTIONS[i % 4]);
-            }
-            state.questionCount = newCount;
-            state.answerKey = newKey;
-            saveSettingsToStorage();
-            renderAnswerKeyUI();
-            renderLJKCanvas(null);
-            showToast(`Jumlah soal diubah menjadi ${newCount}`);
-        }
-
-        function setAnswerKey(index, option) {
-            state.answerKey[index] = option;
-            saveSettingsToStorage();
-            renderAnswerKeyUI();
-        }
-
-        function randomizeAnswerKey() {
-            state.answerKey = Array.from({ length: state.questionCount }, () => OPTIONS[Math.floor(Math.random() * 4)]);
-            saveSettingsToStorage();
-            renderAnswerKeyUI();
-            showToast('Kunci jawaban diacak', '🎲');
-        }
-
-        function resetAnswerKey() {
-            state.answerKey = generateDefaultKey(state.questionCount);
-            saveSettingsToStorage();
-            renderAnswerKeyUI();
-            showToast('Kunci jawaban direset ke default', '↺');
-        }
-
-        function renderAnswerKeyUI() {
-            const grid = document.getElementById('answerKeyGrid');
-            grid.innerHTML = '';
-            state.answerKey.forEach((ans, idx) => {
-                const row = document.createElement('div');
-                row.className = 'flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2';
-
-                const label = document.createElement('span');
-                label.className = 'text-sm font-bold text-slate-700 w-9';
-                label.textContent = `${idx + 1}.`;
-
-                const btns = document.createElement('div');
-                btns.className = 'flex items-center gap-1.5';
-
-                OPTIONS.forEach(opt => {
-                    const isSelected = ans === opt;
-                    const btn = document.createElement('button');
-                    btn.textContent = opt;
-                    btn.className = isSelected
-                        ? 'w-9 h-9 rounded-lg text-sm font-bold bg-brand-600 text-white shadow-sm transition'
-                        : 'w-9 h-9 rounded-lg text-sm font-semibold bg-white text-slate-600 border border-slate-300 hover:bg-indigo-50 transition';
-                    btn.onclick = () => setAnswerKey(idx, opt);
-                    btns.appendChild(btn);
-                });
-
-                row.appendChild(label);
-                row.appendChild(btns);
-                grid.appendChild(row);
-            });
-        }
-
-        // ==================== KOORDINAT LAYOUT LJK (SINGLE SOURCE OF TRUTH) ====================
-        // Fungsi ini dipakai bersama oleh Generator LJK dan Algoritma Deteksi OMR
-        function getLJKLayout(count) {
-            const width = 600;
-            const height = 800;
-            const margin = 36;
-            const markerSize = 26;
-
-            const startY = 215;
-            const endY = height - 80;
-            const maxRowsPerCol = 15;
-            const useTwoCols = count > 15;
-            const rows = useTwoCols ? Math.ceil(count / 2) : count;
-            const rowStep = Math.min(42, (endY - startY) / Math.max(rows, 1));
-            const bubbleRadius = useTwoCols ? 12 : 14;
-            const bubbleGap = useTwoCols ? 36 : 48;
-
-            const bubbles = [];
-            for (let i = 0; i < count; i++) {
-                const col = useTwoCols && i >= rows ? 1 : 0;
-                const rowIdx = useTwoCols && i >= rows ? i - rows : i;
-                const baseX = useTwoCols ? (col === 0 ? 115 : 370) : 205;
-                const y = startY + rowIdx * rowStep + bubbleRadius;
-
-                const rowBubbles = OPTIONS.map((opt, optIdx) => ({
-                    option: opt,
-                    x: baseX + optIdx * bubbleGap,
-                    y: y,
-                    r: bubbleRadius
-                }));
-
-                bubbles.push({
-                    number: i + 1,
-                    labelX: baseX - 38,
-                    y: y,
-                    options: rowBubbles
-                });
-            }
-
-            return { width, height, margin, markerSize, bubbles, useTwoCols };
-        }
-
-        // ==================== TAB 3: GENERATOR LJK ====================
-        function renderLJKCanvas(filledAnswers = null, targetCanvas = null) {
-            const canvas = targetCanvas || document.getElementById('ljkCanvas');
-            const layout = getLJKLayout(state.questionCount);
-            canvas.width = layout.width;
-            canvas.height = layout.height;
-            const ctx = canvas.getContext('2d');
-
-            // Latar putih bersih
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, layout.width, layout.height);
-
-            // Bingkai tipis dalam
-            ctx.strokeStyle = '#cbd5e1';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(layout.margin + 12, layout.margin + 12, layout.width - (layout.margin + 12) * 2, layout.height - (layout.margin + 12) * 2);
-
-            // 4 Fiducial Markers (Kotak hitam sudut untuk penanda pemindaian)
-            ctx.fillStyle = '#0f172a';
-            const m = layout.margin - 8;
-            const s = layout.markerSize;
-            ctx.fillRect(m, m, s, s); // Kiri Atas
-            ctx.fillRect(layout.width - m - s, m, s, s); // Kanan Atas
-            ctx.fillRect(m, layout.height - m - s, s, s); // Kiri Bawah
-            ctx.fillRect(layout.width - m - s, layout.height - m - s, s, s); // Kanan Bawah
-
-            // Header LJK
-            ctx.fillStyle = '#1e1b4b';
-            ctx.font = 'bold 20px Inter, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('LEMBAR JAWABAN KOMPUTER (LJK)', layout.width / 2, 76);
-
-            ctx.fillStyle = '#475569';
-            ctx.font = '12px Inter, sans-serif';
-            ctx.fillText(`Smart OMR Scanner • ${state.questionCount} Soal Pilihan Ganda (A, B, C, D)`, layout.width / 2, 96);
-
-            // Kotak Isian Identitas Peserta (Nama, Nomor Peserta, Kelas)
-            const idBoxX = layout.margin + 24;
-            const idBoxY = 110;
-            const idBoxW = layout.width - (layout.margin + 24) * 2;
-            const idBoxH = 62;
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(idBoxX, idBoxY, idBoxW, idBoxH);
-            ctx.strokeStyle = '#94a3b8';
-            ctx.lineWidth = 1.2;
-            ctx.strokeRect(idBoxX, idBoxY, idBoxW, idBoxH);
-
-            ctx.fillStyle = '#1e293b';
-            ctx.font = 'bold 11px Inter, sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText('Nama Siswa   : ___________________________________', idBoxX + 12, idBoxY + 23);
-            ctx.fillText('No. Peserta  : ________________   Kelas : ___________', idBoxX + 12, idBoxY + 46);
-
-            // Petunjuk singkat
-            ctx.fillStyle = '#334155';
-            ctx.font = '11px Inter, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('Arsir bulatan dengan penuh menggunakan pensil 2B atau bolpoin hitam.', layout.width / 2, 192);
-
-            // Gambar Soal & Bulatan A, B, C, D
-            layout.bubbles.forEach((row, idx) => {
-                // Nomor Soal
-                ctx.fillStyle = '#0f172a';
-                ctx.font = 'bold 14px Inter, sans-serif';
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(`${row.number}.`, row.labelX + 18, row.y);
-
-                // Bulatan Pilihan
-                row.options.forEach(b => {
-                    const isFilled = filledAnswers && Array.isArray(filledAnswers[idx]) && filledAnswers[idx].includes(b.option);
-
-                    ctx.beginPath();
-                    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-                    if (isFilled) {
-                        // Efek arsiran gelap untuk simulasi Demo
-                        ctx.fillStyle = '#18181b';
-                        ctx.fill();
-                        ctx.strokeStyle = '#0f172a';
-                        ctx.lineWidth = 1.8;
-                        ctx.stroke();
-                    } else {
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fill();
-                        ctx.strokeStyle = '#334155';
-                        ctx.lineWidth = 1.8;
-                        ctx.stroke();
-
-                        ctx.fillStyle = '#64748b';
-                        ctx.font = 'bold 11px Inter, sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText(b.option, b.x, b.y + 0.5);
-                    }
-                });
-            });
-
-            // Footer LJK
-            ctx.fillStyle = '#94a3b8';
-            ctx.font = '10px Inter, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('Pastikan keempat kotak hitam di sudut kertas terlihat jelas saat dipindai.', layout.width / 2, layout.height - 46);
-        }
-
-        function downloadLJKPng() {
-            renderLJKCanvas(null);
-            const canvas = document.getElementById('ljkCanvas');
-            const link = document.createElement('a');
-            link.download = `LJK-SmartOMR-${state.questionCount}-Soal.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-            showToast('Lembar jawaban berhasil diunduh (PNG)');
-        }
-
-        // ==================== TAB 1: KAMERA WEBRTC ====================
-        async function startCamera() {
-            const video = document.getElementById('cameraVideo');
-            const overlay = document.getElementById('cameraOverlay');
-            const fallback = document.getElementById('cameraFallback');
-            const canvas = document.getElementById('scanCanvas');
-            const statusDot = document.getElementById('scanStatusDot');
-            const modeTitle = document.getElementById('scanModeTitle');
-            const btnReset = document.getElementById('btnResetCamera');
-            const btnCapture = document.getElementById('btnCapture');
-
-            canvas.classList.add('hidden');
-            btnReset.classList.add('hidden');
-            modeTitle.textContent = 'Pratinjau Kamera';
-
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                showCameraFallback('Kamera Tidak Didukung', 'Browser ini tidak mendukung akses kamera langsung. Gunakan tombol Unggah Gambar atau Coba Demo.');
-                return;
-            }
-
-            try {
-                if (state.cameraStream) {
-                    state.cameraStream.getTracks().forEach(t => t.stop());
-                }
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-                    audio: false
-                });
-                state.cameraStream = stream;
-                state.cameraActive = true;
-                video.srcObject = stream;
-                video.classList.remove('hidden');
-                overlay.classList.remove('hidden');
-                fallback.classList.add('hidden');
-                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
-                btnCapture.disabled = false;
-            } catch (err) {
-                state.cameraActive = false;
-                showCameraFallback('Izin Kamera Ditolak / Tidak Tersedia', 'Tenang! Anda tetap dapat menguji aplikasi dengan mengunggah foto LJK atau menekan tombol "Coba Demo".');
-            }
-        }
-
-        function showCameraFallback(title, desc) {
-            document.getElementById('cameraVideo').classList.add('hidden');
-            document.getElementById('cameraOverlay').classList.add('hidden');
-            document.getElementById('cameraFallback').classList.remove('hidden');
-            document.getElementById('cameraFallbackTitle').textContent = title;
-            document.getElementById('cameraFallbackDesc').textContent = desc;
-            document.getElementById('scanStatusDot').className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-            document.getElementById('btnCapture').disabled = true;
-        }
-
-        function resetToCamera() {
-            document.getElementById('quickResultCard').classList.add('hidden');
-            startCamera();
-        }
-
-        // Ambil frame dari video kamera dan jalankan deteksi OMR
-        function captureAndScan() {
-            const video = document.getElementById('cameraVideo');
-            if (!state.cameraActive || video.readyState < 2) {
-                showToast('Kamera belum siap. Gunakan Unggah Gambar atau Coba Demo.', '⚠️');
-                return;
-            }
-            const tempCanvas = document.createElement('canvas');
-            const layout = getLJKLayout(state.questionCount);
-            tempCanvas.width = layout.width;
-            tempCanvas.height = layout.height;
-            const tCtx = tempCanvas.getContext('2d');
-            tCtx.drawImage(video, 0, 0, layout.width, layout.height);
-
-            processOMRCanvas(tempCanvas);
-        }
-
-        // Unggah gambar dari galeri
-        function handleImageUpload(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => {
-                    const tempCanvas = document.createElement('canvas');
-                    const layout = getLJKLayout(state.questionCount);
-                    tempCanvas.width = layout.width;
-                    tempCanvas.height = layout.height;
-                    const tCtx = tempCanvas.getContext('2d');
-                    tCtx.drawImage(img, 0, 0, layout.width, layout.height);
-                    processOMRCanvas(tempCanvas);
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-            event.target.value = '';
-        }
-
-        // ==================== MODE DEMO (LEMBAR CONTOH TERARSIR) ====================
-        function runDemoScan() {
-            // Buat simulasi jawaban siswa: mayoritas benar, 1-2 salah, 1 kosong/ganda
-            const demoAnswers = state.answerKey.map((correctOpt, idx) => {
-                if (idx === 1 && state.questionCount >= 5) {
-                    // Simulasi salah
-                    const wrong = OPTIONS[(OPTIONS.indexOf(correctOpt) + 1) % 4];
-                    return [wrong];
-                }
-                if (idx === 4 && state.questionCount >= 10) {
-                    // Simulasi kosong
-                    return [];
-                }
-                if (idx === 7 && state.questionCount >= 10) {
-                    // Simulasi ganda (2 arsiran)
-                    const other = OPTIONS[(OPTIONS.indexOf(correctOpt) + 2) % 4];
-                    return [correctOpt, other];
-                }
-                return [correctOpt]; // Benar
-            });
-
-            const demoCanvas = document.createElement('canvas');
-            renderLJKCanvas(demoAnswers, demoCanvas);
-            processOMRCanvas(demoCanvas);
-            showToast('Mode Demo berhasil dipindai!', '⚡');
-        }
-
-        // ==================== ALGORITMA DETEKSI OMR (GRAYSCALE & THRESHOLDING) ====================
-        function processOMRCanvas(sourceCanvas) {
-            const layout = getLJKLayout(state.questionCount);
-            const scanCanvas = document.getElementById('scanCanvas');
-            scanCanvas.width = layout.width;
-            scanCanvas.height = layout.height;
-            const ctx = scanCanvas.getContext('2d');
-
-            // Tampilkan gambar sumber di canvas hasil
-            ctx.drawImage(sourceCanvas, 0, 0, layout.width, layout.height);
-
-            // Ambil piksel untuk analisis grayscale
-            const imgData = ctx.getImageData(0, 0, layout.width, layout.height);
-            const data = imgData.data;
-
-            const getPixelLuminance = (x, y) => {
-                const ix = Math.floor(Math.max(0, Math.min(layout.width - 1, x)));
-                const iy = Math.floor(Math.max(0, Math.min(layout.height - 1, y)));
-                const idx = (iy * layout.width + ix) * 4;
-                // Rumus grayscale standar (ITU-R BT.601)
-                return 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-            };
-
-            let correctCount = 0;
-            let wrongCount = 0;
-            let blankOrMultiCount = 0;
-            const details = [];
-
-            // Analisis setiap baris soal
-            layout.bubbles.forEach((row, qIndex) => {
-                const expected = state.answerKey[qIndex];
-                const darkScores = [];
-
-                // Hitung rata-rata kecerahan di dalam area masing-masing bulatan A, B, C, D
-                row.options.forEach(b => {
-                    let sumLum = 0;
-                    let pixelCount = 0;
-                    const sampleRadius = b.r * 0.65;
-
-                    for (let dy = -sampleRadius; dy <= sampleRadius; dy += 2) {
-                        for (let dx = -sampleRadius; dx <= sampleRadius; dx += 2) {
-                            if (dx * dx + dy * dy <= sampleRadius * sampleRadius) {
-                                sumLum += getPixelLuminance(b.x + dx, b.y + dy);
-                                pixelCount++;
-                            }
-                        }
-                    }
-
-                    const avgLum = pixelCount > 0 ? sumLum / pixelCount : 255;
-                    darkScores.push({ bubble: b, avgLum });
-                });
-
-                // Thresholding: piksel rata-rata < 155 dianggap diarsir gelap
-                const THRESHOLD = 155;
-                const filled = darkScores.filter(d => d.avgLum < THRESHOLD);
-
-                let detected = '-';
-                let status = 'blank'; // 'correct' | 'wrong' | 'blank' | 'multi'
-
-                if (filled.length === 1) {
-                    detected = filled[0].bubble.option;
-                    if (detected === expected) {
-                        status = 'correct';
-                        correctCount++;
-                    } else {
-                        status = 'wrong';
-                        wrongCount++;
-                    }
-                } else if (filled.length > 1) {
-                    detected = filled.map(f => f.bubble.option).join(',');
-                    status = 'multi';
-                    blankOrMultiCount++;
-                } else {
-                    detected = 'Kosong';
-                    status = 'blank';
-                    blankOrMultiCount++;
-                }
-
-                // Gambar indikator visual di atas canvas hasil
-                row.options.forEach(b => {
-                    const isExpected = b.option === expected;
-                    const isFilled = filled.some(f => f.bubble.option === b.option);
-
-                    if (status === 'correct' && isFilled) {
-                        // Lingkaran Hijau (Benar)
-                        ctx.beginPath();
-                        ctx.arc(b.x, b.y, b.r + 4, 0, Math.PI * 2);
-                        ctx.strokeStyle = '#10b981';
-                        ctx.lineWidth = 3.5;
-                        ctx.stroke();
-                    } else if (status === 'wrong') {
-                        if (isFilled) {
-                            // Lingkaran Merah (Salah dipilih)
-                            ctx.beginPath();
-                            ctx.arc(b.x, b.y, b.r + 4, 0, Math.PI * 2);
-                            ctx.strokeStyle = '#ef4444';
-                            ctx.lineWidth = 3.5;
-                            ctx.stroke();
-                        } else if (isExpected) {
-                            // Penanda hijau putus-putus pada kunci yang seharusnya
-                            ctx.beginPath();
-                            ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
-                            ctx.strokeStyle = '#10b981';
-                            ctx.lineWidth = 2.5;
-                            ctx.setLineDash([4, 3]);
-                            ctx.stroke();
-                            ctx.setLineDash([]);
-                        }
-                    } else if (status === 'multi' && isFilled) {
-                        // Lingkaran Kuning (Ganda)
-                        ctx.beginPath();
-                        ctx.arc(b.x, b.y, b.r + 4, 0, Math.PI * 2);
-                        ctx.strokeStyle = '#f59e0b';
-                        ctx.lineWidth = 3.5;
-                        ctx.stroke();
-                    } else if (status === 'blank' && isExpected) {
-                        // Lingkaran Kuning putus-putus untuk soal kosong
-                        ctx.beginPath();
-                        ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
-                        ctx.strokeStyle = '#f59e0b';
-                        ctx.lineWidth = 2.5;
-                        ctx.setLineDash([4, 3]);
-                        ctx.stroke();
-                        ctx.setLineDash([]);
-                    }
-                });
-
-                details.push({
-                    number: row.number,
-                    detected,
-                    expected,
-                    status
-                });
-            });
-
-            // Hitung skor akhir (0 - 100)
-            const score = Math.round((correctCount / state.questionCount) * 100);
-            const timestamp = new Date().toLocaleString('id-ID', {
-                day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-            });
-
-            state.latestResult = {
-                score,
-                correctCount,
-                wrongCount,
-                blankOrMultiCount,
-                questionCount: state.questionCount,
-                timestamp,
-                details
-            };
-
-            // Update tampilan canvas
-            document.getElementById('cameraVideo').classList.add('hidden');
-            document.getElementById('cameraOverlay').classList.add('hidden');
-            document.getElementById('cameraFallback').classList.add('hidden');
-            scanCanvas.classList.remove('hidden');
-            document.getElementById('btnResetCamera').classList.remove('hidden');
-            document.getElementById('scanModeTitle').textContent = 'Hasil Analisis OMR';
-            document.getElementById('scanStatusDot').className = 'w-2.5 h-2.5 rounded-full bg-indigo-600';
-
-            // Update kartu ringkasan & tab Hasil
-            renderQuickResult();
-            renderLatestResultTab();
-        }
-
-        function renderQuickResult() {
-            const r = state.latestResult;
-            if (!r) return;
-            document.getElementById('quickResultCard').classList.remove('hidden');
-            document.getElementById('quickScore').textContent = r.score;
-            document.getElementById('quickCorrect').textContent = r.correctCount;
-            document.getElementById('quickWrong').textContent = r.wrongCount;
-            document.getElementById('quickBlank').textContent = r.blankOrMultiCount;
-        }
-
-        // ==================== TAB 4: HASIL & RIWAYAT ====================
-        function renderLatestResultTab() {
-            const r = state.latestResult;
-            if (!r) return;
-            document.getElementById('noLatestResult').classList.add('hidden');
-            document.getElementById('latestResultContent').classList.remove('hidden');
-            document.getElementById('latestTimestamp').textContent = r.timestamp;
-
-            document.getElementById('detailScore').textContent = r.score;
-            document.getElementById('detailCorrect').textContent = r.correctCount;
-            document.getElementById('detailWrong').textContent = r.wrongCount;
-            document.getElementById('detailBlank').textContent = r.blankOrMultiCount;
-
-            const tbody = document.getElementById('detailTableBody');
-            tbody.innerHTML = '';
-
-            r.details.forEach(item => {
-                let badge = '';
-                if (item.status === 'correct') {
-                    badge = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Benar</span>';
-                } else if (item.status === 'wrong') {
-                    badge = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">Salah</span>';
-                } else if (item.status === 'multi') {
-                    badge = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Ganda</span>';
-                } else {
-                    badge = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Kosong</span>';
-                }
-
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50';
-                tr.innerHTML = `
-                    <td class="px-3 py-2 text-center font-bold text-slate-700">${item.number}</td>
-                    <td class="px-3 py-2 text-center font-semibold text-slate-800">${item.detected}</td>
-                    <td class="px-3 py-2 text-center font-semibold text-brand-700">${item.expected}</td>
-                    <td class="px-3 py-2 text-right">${badge}</td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function saveCurrentResultToHistory() {
-            if (!state.latestResult) return;
-            const numberInput = document.getElementById('studentNumberInput');
-            const nameInput = document.getElementById('studentNameInput');
-            const classInput = document.getElementById('studentClassInput');
-
-            const studentNumber = numberInput.value.trim() || '-';
-            const studentName = nameInput.value.trim() || `Siswa #${state.history.length + 1}`;
-            const studentClass = classInput.value.trim() || '-';
-
-            // Ringkasan jawaban per nomor untuk ekspor CSV
-            const answersSummary = state.latestResult.details
-                .map(d => `${d.number}:${d.detected}`)
-                .join(' ');
-
-            const entry = {
-                id: Date.now(),
-                number: studentNumber,
-                name: studentName,
-                className: studentClass,
-                score: state.latestResult.score,
-                correct: state.latestResult.correctCount,
-                wrong: state.latestResult.wrongCount,
-                blank: state.latestResult.blankOrMultiCount,
-                total: state.latestResult.questionCount,
-                timestamp: state.latestResult.timestamp,
-                answersSummary
-            };
-
-            state.history.unshift(entry);
-            saveHistoryToStorage();
-            renderHistoryList();
-            numberInput.value = '';
-            nameInput.value = '';
-            classInput.value = '';
-            showToast(`Hasil "${studentName}" disimpan ke riwayat`);
-        }
-
-        function deleteHistoryItem(id) {
-            state.history = state.history.filter(item => item.id !== id);
-            saveHistoryToStorage();
-            renderHistoryList();
-            showToast('Item riwayat dihapus', '🗑️');
-        }
-
-        function openClearHistoryModal() {
-            document.getElementById('confirmDeleteModal').classList.remove('hidden');
-        }
-
-        function closeClearHistoryModal() {
-            document.getElementById('confirmDeleteModal').classList.add('hidden');
-        }
-
-        function confirmClearAllHistory() {
-            state.history = [];
-            saveHistoryToStorage();
-            renderHistoryList();
-            closeClearHistoryModal();
-            showToast('Semua riwayat berhasil dihapus', '🗑️');
-        }
-
-        function exportHistoryToCSV() {
-            if (state.history.length === 0) {
-                showToast('Belum ada data riwayat untuk diekspor', '⚠️');
-                return;
-            }
-
-            const escapeCSV = (val) => {
-                const str = String(val ?? '');
-                if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-                    return `"${str.replace(/"/g, '""')}"`;
-                }
-                return str;
-            };
-
-            const headers = [
-                'Tanggal',
-                'Nomor Peserta',
-                'Nama Siswa',
-                'Kelas',
-                'Jumlah Soal',
-                'Benar',
-                'Salah',
-                'Kosong/Ganda',
-                'Nilai (0-100)',
-                'Rincian Jawaban'
-            ];
-
-            const rows = state.history.map(item => [
-                item.timestamp,
-                item.number || '-',
-                item.name,
-                item.className || '-',
-                item.total,
-                item.correct,
-                item.wrong,
-                item.blank,
-                item.score,
-                item.answersSummary || ''
-            ].map(escapeCSV).join(','));
-
-            // UTF-8 BOM (\uFEFF) agar karakter & kolom terbaca rapi di Microsoft Excel
-            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-
-            const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            const dd = String(today.getDate()).padStart(2, '0');
-
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `rekap-nilai-omr-${yyyy}-${mm}-${dd}.csv`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-
-            showToast('File CSV berhasil diunduh!', '📊');
-        }
-
-        function renderHistoryList() {
-            const container = document.getElementById('historyList');
-            const btnClear = document.getElementById('btnClearHistory');
-            const btnExport = document.getElementById('btnExportCSV');
-
-            if (state.history.length === 0) {
-                btnClear.classList.add('hidden');
-                btnExport.disabled = true;
-                container.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">Belum ada riwayat yang tersimpan.</p>`;
-                return;
-            }
-
-            btnClear.classList.remove('hidden');
-            btnExport.disabled = false;
-            container.innerHTML = state.history.map(item => `
-                <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 gap-3">
-                    <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <p class="font-bold text-sm text-slate-800 truncate">${item.name}</p>
-                            ${item.className && item.className !== '-' ? `<span class="text-[10px] font-semibold bg-indigo-100 text-brand-700 px-2 py-0.5 rounded-full">${item.className}</span>` : ''}
-                        </div>
-                        <p class="text-[11px] text-slate-500 mt-0.5">No. Peserta: <span class="font-semibold text-slate-700">${item.number || '-'}</span> • ${item.timestamp}</p>
-                        <p class="text-[11px] text-slate-500">${item.total} Soal (B:${item.correct} S:${item.wrong} K:${item.blank})</p>
-                    </div>
-                    <div class="flex items-center gap-2.5">
-                        <span class="text-base font-extrabold px-2.5 py-1 rounded-lg ${item.score >= 70 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
-                            ${item.score}
-                        </span>
-                        <button onclick="deleteHistoryItem(${item.id})" title="Hapus" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                        </button>
-                    </div>
-                </div>
-            `).join('');
-        }
-    </script>
+      }
+      pgkScore += s;
+      details.push({ label: `PGK ${i + 1}`, ans: ansArr.join(',') || '-', key: keyArr.join(','), status });
+      drawMarks(ctx, L.bubbles, 'PGK', i, keyArr, ansArr, status);
+    }
+
+    // Nilai Menjodohkan
+    for (let i = 0; i < config.matchCount; i++) {
+      const key = config.matchKeys[i];
+      const ans = detected['MATCH_' + i] || [];
+      let status = 'bad';
+      if (ans.length === 0) { status = 'empty'; partialOrEmpty++; }
+      else if (ans.length === 1 && ans[0] === key) { status = 'ok'; matchScore += 1; correctCount++; }
+      else { wrongCount++; }
+      details.push({ label: `Jodoh ${i + 1}`, ans: ans.join(',') || '-', key, status });
+      drawMarks(ctx, L.bubbles, 'MATCH', i, [key], ans, status);
+    }
+
+    const totalScore = Math.round(((pgScore + pgkScore + matchScore) / totalItems) * 1000) / 10;
+
+    lastResult = {
+      date: new Date().toISOString().slice(0, 10),
+      pgScore: Number(pgScore.toFixed(2)),
+      pgMax: config.pgCount,
+      pgkScore: Number(pgkScore.toFixed(2)),
+      pgkMax: config.pgkCount,
+      matchScore: Number(matchScore.toFixed(2)),
+      matchMax: config.matchCount,
+      correct: correctCount,
+      wrong: wrongCount,
+      emptyOrPartial: partialOrEmpty,
+      score: totalScore,
+      details
+    };
+
+    document.getElementById('resScore').textContent = totalScore;
+    document.getElementById('resCorrect').textContent = correctCount;
+    document.getElementById('resWrong').textContent = wrongCount;
+    document.getElementById('resEmpty').textContent = partialOrEmpty;
+    document.getElementById('resSectionSummary').textContent =
+      `Rincian Skor — PG: ${lastResult.pgScore}/${config.pgCount} | PGK: ${lastResult.pgkScore}/${config.pgkCount} | Menjodohkan: ${lastResult.matchScore}/${config.matchCount}`;
+
+    const listEl = document.getElementById('resDetailList');
+    listEl.innerHTML = details.map(d => {
+      const cls = d.status === 'ok' ? 'chip-ok' : (d.status === 'bad' ? 'chip-bad' : 'chip-part');
+      return `<div class="detail-chip ${cls}"><b>${d.label}</b><br/>Jawab: ${d.ans}<br/>Kunci: ${d.key}</div>`;
+    }).join('');
+
+    document.getElementById('resultCard').style.display = 'block';
+  }
+
+  function drawMarks(ctx, bubbles, type, q, keys, ans, status) {
+    bubbles.filter(b => b.type === type && b.q === q).forEach(b => {
+      const isKey = keys.includes(b.opt);
+      const isAns = ans.includes(b.opt);
+      if (isAns || isKey) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
+        ctx.lineWidth = 3;
+        if (isAns && isKey) ctx.strokeStyle = '#16a34a';
+        else if (isAns && !isKey) ctx.strokeStyle = '#dc2626';
+        else if (!isAns && isKey) ctx.strokeStyle = '#d97706';
+        ctx.stroke();
+      }
+    });
+  }
+
+  // ====== SAVE, HISTORY & CSV EXPORT ======
+  function saveCurrentResult() {
+    if (!lastResult) return;
+    const noPeserta = document.getElementById('inNoPeserta').value.trim() || '-';
+    const nama = document.getElementById('inNama').value.trim() || 'Tanpa Nama';
+    const kelas = document.getElementById('inKelas').value.trim() || '-';
+
+    history.unshift({
+      ...lastResult,
+      noPeserta,
+      nama,
+      kelas
+    });
+    saveHistory();
+    renderHistory();
+
+    document.getElementById('inNoPeserta').value = '';
+    document.getElementById('inNama').value = '';
+    document.getElementById('inKelas').value = '';
+    showToast(`Nilai ${nama} tersimpan ke Riwayat`);
+  }
+
+  function renderHistory() {
+    const tbody = document.getElementById('historyBody');
+    const hasData = history.length > 0;
+    document.getElementById('btnExportCSV').disabled = !hasData;
+    document.getElementById('btnClearHistory').disabled = !hasData;
+
+    if (!hasData) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:18px;">Belum ada data nilai tersimpan.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = history.map(h => `
+      <tr>
+        <td>${h.date}</td>
+        <td>${escapeHtml(h.noPeserta)}</td>
+        <td><b>${escapeHtml(h.nama)}</b></td>
+        <td>${escapeHtml(h.kelas)}</td>
+        <td>${h.pgScore}/${h.pgMax}</td>
+        <td>${h.pgkScore}/${h.pgkMax}</td>
+        <td>${h.matchScore}/${h.matchMax}</td>
+        <td><b>${h.score}</b></td>
+      </tr>
+    `).join('');
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function csvCell(val) {
+    const s = String(val ?? '').replace(/"/g, '""');
+    return `"${s}"`;
+  }
+
+  function exportCSV() {
+    if (!history.length) return;
+    const headers = [
+      'Tanggal', 'No. Peserta', 'Nama Siswa', 'Kelas',
+      'Skor PG', 'Maks PG', 'Skor PGK', 'Maks PGK',
+      'Skor Menjodohkan', 'Maks Menjodohkan',
+      'Benar', 'Salah', 'Kosong/Parsial', 'Nilai (0-100)', 'Rincian Jawaban'
+    ];
+    const rows = history.map(h => {
+      const detailStr = (h.details || []).map(d => `${d.label}:${d.ans}(${d.key})`).join(' | ');
+      return [
+        h.date, h.noPeserta, h.nama, h.kelas,
+        h.pgScore, h.pgMax, h.pgkScore, h.pgkMax,
+        h.matchScore, h.matchMax,
+        h.correct, h.wrong, h.emptyOrPartial, h.score, detailStr
+      ].map(csvCell).join(',');
+    });
+
+    const csvContent = '\uFEFF' + [headers.map(csvCell).join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `rekap-nilai-omr-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    showToast('File CSV berhasil diunduh');
+  }
+
+  function openClearModal() { document.getElementById('clearModal').classList.add('open'); }
+  function closeClearModal() { document.getElementById('clearModal').classList.remove('open'); }
+  function confirmClearHistory() {
+    history = [];
+    saveHistory();
+    renderHistory();
+    closeClearModal();
+    showToast('Semua riwayat telah dihapus');
+  }
+
+  // Init
+  loadState();
+</script>
 </body>
 </html>
