@@ -487,19 +487,28 @@
     <div class="card">
       <h2>Pengaturan Struktur Soal</h2>
       <div class="row">
-        <div>
-          <label>Jumlah PG (A–D)</label>
-          <input type="number" id="cfgPG" min="0" max="20" value="5" onchange="applyConfig()" />
-        </div>
-        <div>
-          <label>Jumlah PGK (A–D)</label>
-          <input type="number" id="cfgPGK" min="0" max="15" value="3" onchange="applyConfig()" />
-        </div>
-        <div>
-          <label>Menjodohkan (A–E)</label>
-          <input type="number" id="cfgMatch" min="0" max="15" value="3" onchange="applyConfig()" />
-        </div>
-      </div>
+  <div>
+    <label>Jumlah PG (A–D)</label>
+    <input type="number" id="cfgPG" min="0" max="50" value="20" onchange="applyConfig()" />
+  </div>
+  <div>
+    <label>Kolom PG di LJK</label>
+    <select id="cfgPGCols" onchange="applyConfig()">
+      <option value="1">1 Kolom</option>
+      <option value="2" selected>2 Kolom</option>
+      <option value="3">3 Kolom</option>
+      <option value="4">4 Kolom</option>
+    </select>
+  </div>
+  <div>
+    <label>Jumlah PGK (A–D)</label>
+    <input type="number" id="cfgPGK" min="0" max="30" value="5" onchange="applyConfig()" />
+  </div>
+  <div>
+    <label>Menjodohkan (A–E)</label>
+    <input type="number" id="cfgMatch" min="0" max="30" value="5" onchange="applyConfig()" />
+  </div>
+</div>
       <div class="row">
         <div>
           <label>Metode Penilaian PGK</label>
@@ -639,14 +648,15 @@
   };
 
   let config = {
-    pgCount: 5,
-    pgkCount: 3,
-    matchCount: 3,
-    pgkMode: 'all', // 'all' | 'partial'
-    pgKeys: ['A', 'B', 'C', 'D', 'A'],
-    pgkKeys: [['A', 'C'], ['B', 'D'], ['A', 'B']],
-    matchKeys: ['B', 'D', 'A']
-  };
+  pgCount: 5,
+  pgCols: 2, // <-- tambahkan baris ini
+  pgkCount: 3,
+  matchCount: 3,
+  pgkMode: 'all',
+  pgKeys: ['A', 'B', 'C', 'D', 'A'],
+  pgkKeys: [['A', 'C'], ['B', 'D'], ['A', 'B']],
+  matchKeys: ['B', 'D', 'A']
+};
 
   let history = [];
   let lastResult = null;
@@ -693,17 +703,26 @@
     document.getElementById('cfgPGKMode').value = config.pgkMode;
   }
 
-  function applyConfig() {
-    config.pgCount = Math.max(0, Math.min(20, parseInt(document.getElementById('cfgPG').value || 0, 10)));
-    config.pgkCount = Math.max(0, Math.min(15, parseInt(document.getElementById('cfgPGK').value || 0, 10)));
-    config.matchCount = Math.max(0, Math.min(15, parseInt(document.getElementById('cfgMatch').value || 0, 10)));
-    config.pgkMode = document.getElementById('cfgPGKMode').value;
-    normalizeKeys();
-    saveConfig();
-    renderKeyEditors();
-    renderLJK();
-    showToast('Pengaturan soal diperbarui');
-  }
+  function syncConfigInputs() {
+  document.getElementById('cfgPG').value = config.pgCount;
+  document.getElementById('cfgPGCols').value = config.pgCols || 1;
+  document.getElementById('cfgPGK').value = config.pgkCount;
+  document.getElementById('cfgMatch').value = config.matchCount;
+  document.getElementById('cfgPGKMode').value = config.pgkMode;
+}
+
+function applyConfig() {
+  config.pgCount = Math.max(0, Math.min(50, parseInt(document.getElementById('cfgPG').value || 0, 10)));
+  config.pgCols = Math.max(1, Math.min(4, parseInt(document.getElementById('cfgPGCols').value || 1, 10)));
+  config.pgkCount = Math.max(0, Math.min(30, parseInt(document.getElementById('cfgPGK').value || 0, 10)));
+  config.matchCount = Math.max(0, Math.min(30, parseInt(document.getElementById('cfgMatch').value || 0, 10)));
+  config.pgkMode = document.getElementById('cfgPGKMode').value;
+  normalizeKeys();
+  saveConfig();
+  renderKeyEditors();
+  renderLJK();
+  showToast('Pengaturan soal & kolom diperbarui');
+}
 
   // ====== UI NAVIGATION & TOAST ======
   function switchTab(id, btn) {
@@ -809,55 +828,93 @@
   }
 
   function buildLJKLayout(wPx, hPx) {
-    const m = Math.round(wPx * 0.05);
-    const marker = Math.round(wPx * 0.042);
-    const innerLeft = m + marker + 16;
-    const innerRight = wPx - m - marker - 16;
-    let y = m + marker + 10;
+  const m = Math.round(wPx * 0.05);
+  const marker = Math.round(wPx * 0.042);
+  const innerLeft = m + marker + 16;
+  const innerRight = wPx - m - marker - 16;
+  const usableW = innerRight - innerLeft;
+  let y = m + marker + 10;
 
-    // Header
-    const headerH = Math.round(hPx * 0.11);
-    y += headerH + 14;
+  // Header
+  const headerH = Math.round(hPx * 0.11);
+  y += headerH + 14;
 
-    const bubbles = [];
-    const r = Math.max(9, Math.min(13, Math.round(wPx * 0.0145)));
-    const rowGap = Math.round(r * 2.55);
-    const colGap = Math.round(r * 3.1);
+  const bubbles = [];
+  const r = Math.max(8, Math.min(12, Math.round(wPx * 0.0135)));
+  const rowGap = Math.round(r * 2.45);
+  const colGap = Math.round(r * 2.85);
 
-    // Block PG
-    const pgStartY = y;
+  // ===== Block PG (Multi-Kolom) =====
+  const pgStartY = y;
+  const pgCols = Math.max(1, Math.min(4, config.pgCols || 1));
+  if (config.pgCount > 0) {
+    const colW = usableW / pgCols;
+    const perCol = Math.ceil(config.pgCount / pgCols);
+    // Perkecil jarak antar bulatan jika pakai 3 atau 4 kolom
+    const pgColGap = pgCols >= 3 ? Math.min(colGap, Math.round((colW - 44) / 4)) : colGap;
+    const pgR = pgCols >= 4 ? Math.max(7, Math.min(r, Math.round(pgColGap * 0.36))) : r;
+
     for (let i = 0; i < config.pgCount; i++) {
-      y += rowGap;
+      const colIdx = Math.floor(i / perCol);
+      const rowIdx = i % perCol;
+      const baseX = innerLeft + colIdx * colW;
+      const by = pgStartY + (rowIdx + 1) * rowGap - pgR * 0.4;
+
       ['A', 'B', 'C', 'D'].forEach((opt, oi) => {
-        bubbles.push({ type: 'PG', q: i, opt, x: innerLeft + 52 + oi * colGap, y: y - r * 0.4, r });
+        bubbles.push({
+          type: 'PG',
+          q: i,
+          opt,
+          numX: baseX + 4,
+          x: baseX + 36 + oi * pgColGap,
+          y: by,
+          r: pgR
+        });
       });
     }
-    if (config.pgCount > 0) y += 22;
-
-    // Block PGK
-    const pgkStartY = y;
-    for (let i = 0; i < config.pgkCount; i++) {
-      y += rowGap;
-      ['A', 'B', 'C', 'D'].forEach((opt, oi) => {
-        bubbles.push({ type: 'PGK', q: i, opt, x: innerLeft + 52 + oi * colGap, y: y - r * 0.4, r });
-      });
-    }
-    if (config.pgkCount > 0) y += 22;
-
-    // Block Menjodohkan
-    const matchStartY = y;
-    for (let i = 0; i < config.matchCount; i++) {
-      y += rowGap;
-      ['A', 'B', 'C', 'D', 'E'].forEach((opt, oi) => {
-        bubbles.push({ type: 'MATCH', q: i, opt, x: innerLeft + 52 + oi * colGap, y: y - r * 0.4, r });
-      });
-    }
-
-    return {
-      wPx, hPx, m, marker, innerLeft, innerRight, headerH,
-      pgStartY, pgkStartY, matchStartY, r, rowGap, colGap, bubbles
-    };
+    y = pgStartY + perCol * rowGap + 24;
   }
+
+  // ===== Block PGK =====
+  const pgkStartY = y;
+  for (let i = 0; i < config.pgkCount; i++) {
+    y += rowGap;
+    ['A', 'B', 'C', 'D'].forEach((opt, oi) => {
+      bubbles.push({
+        type: 'PGK',
+        q: i,
+        opt,
+        numX: innerLeft + 6,
+        x: innerLeft + 52 + oi * colGap,
+        y: y - r * 0.4,
+        r
+      });
+    });
+  }
+  if (config.pgkCount > 0) y += 22;
+
+  // ===== Block Menjodohkan =====
+  const matchStartY = y;
+  for (let i = 0; i < config.matchCount; i++) {
+    y += rowGap;
+    ['A', 'B', 'C', 'D', 'E'].forEach((opt, oi) => {
+      bubbles.push({
+        type: 'MATCH',
+        q: i,
+        opt,
+        numX: innerLeft + 6,
+        x: innerLeft + 52 + oi * colGap,
+        y: y - r * 0.4,
+        r
+      });
+    });
+  }
+
+  return {
+    wPx, hPx, m, marker, innerLeft, innerRight, headerH,
+    pgStartY, pgkStartY, matchStartY, r, rowGap, colGap, bubbles
+  };
+}
 
   function renderLJK(targetCanvas = null, demoAnswers = null) {
     const wMm = Math.max(100, parseFloat(document.getElementById('paperW').value) || 210);
@@ -916,7 +973,7 @@
       if (!drawnNums.has(nKey)) {
         drawnNums.add(nKey);
         ctx.fillStyle = '#0f172a';
-        ctx.fillText(`${b.q + 1}.`, L.innerLeft + 6, b.y + 4);
+        ctx.fillText(`${b.q + 1}.`, b.numX ?? (L.innerLeft + 6), b.y + 4);
       }
 
       const filled = demoAnswers && demoAnswers[nKey] && demoAnswers[nKey].includes(b.opt);
